@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security problem
+    url: https://github.com/26zl/seerr-scout/security/advisories/new
+    about: Report it privately, not in an issue.
+  - name: Problem with Seerr itself
+    url: https://github.com/seerr-team/seerr/issues
+    about: Seerr is a project of its own.

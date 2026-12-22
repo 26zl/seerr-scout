@@ -1,0 +1,23 @@
+name: Title not found
+description: identify_title or top_titles missed a title it should have found
+labels: [search]
+body:
+  - type: input
+    id: title
+    attributes:
+      label: The title it should have found
+      placeholder: Groundhog Day (1993)
+    validations:
+      required: true
+  - type: input
+    id: arguments
+    attributes:
+      label: The arguments the model gave
+      placeholder: '{"possible_names": ["50 First Dates"], "english_clues": ["time loop", "weatherman"]}'
+    validations:
+      required: true
+  - type: textarea
+    id: answer
+    attributes:
+      label: What came back
+      render: text

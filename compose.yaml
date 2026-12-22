@@ -1,0 +1,12 @@
+services:
+  seerr-scout:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "127.0.0.1:${SCOUT_PORT:-5056}:${SCOUT_PORT:-5056}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    pids_limit: 64

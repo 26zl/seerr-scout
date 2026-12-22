@@ -1,0 +1,84 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "seerr-scout"
+dynamic = ["version"]
+description = "MCP server for Seerr: describe films and series in plain words, find forgotten titles, and request them."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "26zl" }]
+requires-python = ">=3.11"
+keywords = ["mcp", "model-context-protocol", "seerr", "jellyseerr", "overseerr", "tmdb", "movies", "tv", "self-hosted"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: End Users/Desktop",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Topic :: Multimedia :: Video",
+    "Typing :: Typed",
+]
+dependencies = [
+    "httpx2>=2.10",
+    "mcp>=2.4,<3",
+    "pydantic>=2.12",
+    "starlette>=0.48",
+    "uvicorn>=0.31.1",
+]
+
+[project.urls]
+Homepage = "https://github.com/26zl/seerr-scout"
+Issues = "https://github.com/26zl/seerr-scout/issues"
+
+[project.scripts]
+seerr-scout = "seerr_scout.cli:main"
+
+[dependency-groups]
+dev = ["coverage>=7.10", "mypy>=1.13", "pytest>=8.3", "pyyaml>=6", "ruff>=0.8", "types-pyyaml>=6"]
+
+[tool.hatch.version]
+path = "src/seerr_scout/__init__.py"
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "evals", "README.md", "LICENSE", ".env.example"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["A", "ASYNC", "B", "C4", "E", "F", "I", "N", "PIE", "PT", "PTH", "RET", "RUF", "S", "SIM", "T20", "UP", "W"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S105", "S106"]
+"evals/*" = ["T20"]
+"src/seerr_scout/{cli,run}.py" = ["T20"]
+
+[tool.mypy]
+strict = true
+files = ["src", "tests", "evals"]
+
+[tool.pytest.ini_options]
+addopts = "-q --strict-markers --strict-config"
+testpaths = ["tests"]
+filterwarnings = ["error"]
+
+[tool.coverage.run]
+branch = true
+source = ["seerr_scout"]
+# The command line tests start the program itself.
+patch = ["subprocess"]
+sigterm = true
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true
+skip_covered = true
