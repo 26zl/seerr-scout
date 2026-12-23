@@ -90,6 +90,7 @@ def build_server(scout: Scout, config: Config) -> MCPServer[Any]:
     )
 
     def tool(title: str, description: str, *, writes: bool = False) -> Callable[[Any], Any]:
+        # No title is ever removed, and a title that was requested before is skipped.
         annotations = ToolAnnotations(
             title=title,
             read_only_hint=not writes,
