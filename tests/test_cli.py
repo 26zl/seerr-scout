@@ -107,6 +107,7 @@ async def test_the_log_holds_what_was_requested_and_not_what_was_asked(env: dict
     assert "requested movie:771" in log
     assert "title_details: InputError" in log
     assert "private" not in log
+    assert "httpcore2" not in log
 
 
 def test_http_from_start_to_stop(env: dict[str, str]) -> None:
