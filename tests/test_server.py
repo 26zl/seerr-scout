@@ -16,7 +16,7 @@ from mcp import Client
 from seerr_scout.config import Config, RequestMode
 from seerr_scout.scout import Scout
 from seerr_scout.seerr import Seerr
-from seerr_scout.server import build_server
+from seerr_scout.server import _as_list, build_server
 
 pytestmark = pytest.mark.anyio
 
@@ -127,6 +127,10 @@ async def test_arguments_from_careless_models_are_understood(seerr: Seerr, confi
         assert not (await call(client, "request_titles", ids="tv:1396", seasons=2))[1]
         assert not (await call(client, "request_titles", ids=["tv:1396"], seasons=[3, 4]))[1]
     assert [[s["seasonNumber"] for s in row["seasons"]] for row in fake.requests] == [[2], [3, 4]]
+
+
+def test_a_deeply_nested_list_is_taken_as_text() -> None:
+    assert _as_list("[" * 100_000) == ["[" * 100_000]
 
 
 @pytest.mark.parametrize(

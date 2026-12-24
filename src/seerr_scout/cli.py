@@ -34,8 +34,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
     # Standard output belongs to the protocol in stdio mode.
     logging.basicConfig(level=config.log_level, stream=sys.stderr, format="%(asctime)s %(levelname)s %(message)s")
-    # At INFO these two log addresses and what was asked for.
-    for library in ("httpx2", "mcp"):
+    # At INFO httpx2 and mcp log addresses and what was asked for, and httpcore2 does so at DEBUG.
+    for library in ("httpx2", "httpcore2", "mcp"):
         logging.getLogger(library).setLevel(logging.WARNING)
 
     # Imported here because it takes most of a second, and a container asks for its health all day.
