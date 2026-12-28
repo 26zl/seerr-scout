@@ -51,6 +51,8 @@ SCORES_SECONDS = 4
 NOUN: dict[Kind, str] = {"movie": "films", "tv": "series"}
 REQUEST_STATE = {1: "waiting for approval", 3: "declined", 4: "failed", 5: "in the library"}
 SEASON_TAKEN = {PENDING, PROCESSING, PARTIAL, AVAILABLE}
+LIMIT_REACHED = "this server's limit is reached"
+NOT_TRIED = "not tried, because Seerr stopped answering"
 
 _SEASONS = re.compile(r"(\d{1,3})(?:-(\d{1,3}))?")
 
@@ -154,7 +156,7 @@ class Scout:
             todo = [plan for plan in plans if not plan.skip]
             room = min(self._config.max_per_call, left)
             for plan in todo[room:]:
-                plan.refused = "this server's limit is reached"
+                plan.refused = LIMIT_REACHED
             await self._file(todo[:room])
         outcomes = {plan.title.ref: plan.outcome for plan in plans}
         lines = [heading, *await self._lines([plan.title for plan in plans], outcomes)]
@@ -445,13 +447,26 @@ class Scout:
         return max(0, self._config.max_per_day - sum(max(1, len(row.get("seasons") or [])) for row in recent))
 
     async def _file(self, plans: Iterable[Plan]) -> None:
-        """Send the requests one at a time, and note on each plan how it went."""
+        """Send the requests one at a time, and note on each plan how it went.
+
+        The first follows the count. Before each of the others the count is read again, because another copy of this
+        server may be requesting as the same user.
+        """
         full: set[Kind] = set()
         lost = False
-        for plan in plans:
+        for sent, plan in enumerate(plans):
             if lost or plan.title.kind in full:
-                plan.refused = "not tried, because Seerr stopped answering" if lost else "the quota is used up"
+                plan.refused = NOT_TRIED if lost else "the quota is used up"
                 continue
+            if sent:
+                try:
+                    room = plan.cost <= await self._left_today()
+                except SeerrError:
+                    plan.refused, lost = NOT_TRIED, True
+                    continue
+                if not room:
+                    plan.refused = LIMIT_REACHED
+                    continue
             try:
                 answer = await self._seerr.create_request(plan.body)
             except LostError as error:

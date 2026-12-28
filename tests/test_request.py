@@ -121,6 +121,40 @@ async def test_calls_at_the_same_time_cannot_pass_the_limit(seerr: Seerr, config
     assert len(filed(fake)) == 1
 
 
+async def test_what_another_copy_requests_meanwhile_counts(seerr: Seerr, config: Config, fake: FakeSeerr) -> None:
+    scout = Scout(seerr, replace(config, max_per_day=2))
+    fake.meanwhile = [{"mediaType": "movie", "mediaId": 8587}]
+    assert await scout.request(["movie:771", "movie:137"]) == (
+        "Requested: Home Alone (1990) (approved).\n"
+        "Not requested: Groundhog Day (1993): this server's limit is reached.\n"
+        "Quota left: 1 of 10 films and 5 of 10 seasons."
+    )
+    assert filed(fake) == [(771, []), (8587, [])]
+
+
+async def test_a_list_counts_what_another_copy_requests_meanwhile(
+    seerr: Seerr, config: Config, fake: FakeSeerr
+) -> None:
+    scout = Scout(seerr, replace(config, max_per_day=2))
+    fake.meanwhile = [{"mediaType": "movie", "mediaId": 8587}]
+    text = await scout.request_top(["christmas"], "movie", "best", 10)
+    assert "Home Alone (1990) | TMDB 7.5, IMDb 7.8, Rotten Tomatoes 66% | requested now (approved)" in text
+    assert "movie:10719 | Elf (2003) | TMDB 6.7 | not requested: this server's limit is reached" in text
+    assert "Requested just now: 1 title." in text
+    assert filed(fake) == [(771, []), (8587, [])]
+
+
+async def test_the_rest_is_not_tried_when_the_count_cannot_be_read_again(scout: Scout, fake: FakeSeerr) -> None:
+    fake.faults["/request"] = [None, 500, 500]
+    assert await scout.request(["movie:771", "movie:137", "movie:8587"]) == (
+        "Requested: Home Alone (1990) (approved).\n"
+        "Not requested: Groundhog Day (1993): not tried, because Seerr stopped answering; "
+        "The Lion King (1994): not tried, because Seerr stopped answering.\n"
+        "Quota left: 2 of 10 films and 5 of 10 seasons."
+    )
+    assert filed(fake) == [(771, [])]
+
+
 async def test_a_dry_run_changes_nothing(seerr: Seerr, config: Config, fake: FakeSeerr) -> None:
     text = await Scout(seerr, replace(config, requests="dry-run")).request(["movie:771", "tv:1402", "movie:508965"])
     assert (
