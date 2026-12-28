@@ -155,7 +155,7 @@ async def test_the_health_check_needs_no_token_and_asks_seldom(app: ASGIApp, fak
 
 @pytest.mark.parametrize(("faults", "state"), [([403], "refused"), ([httpx2.ConnectError("no")] * 2, "unreachable")])
 async def test_the_health_check_tells_why_seerr_is_not_there(
-    app: ASGIApp, fake: FakeSeerr, faults: list[int | Exception], state: str
+    app: ASGIApp, fake: FakeSeerr, faults: list[int | Exception | None], state: str
 ) -> None:
     fake.faults["/auth/me"] = faults
     async with running(app) as client:

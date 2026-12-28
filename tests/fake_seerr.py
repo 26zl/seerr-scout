@@ -275,7 +275,10 @@ class FakeSeerr:
     requests: list[Json] = field(default_factory=list)
     calls: list[tuple[str, str]] = field(default_factory=list)
     # Answers to give instead of the usual one, by path, or "POST /request": a status, or an exception to raise.
-    faults: dict[str, list[int | Exception]] = field(default_factory=dict)
+    # None stands for the usual answer, so that a later call can be the one that fails.
+    faults: dict[str, list[int | Exception | None]] = field(default_factory=dict)
+    # What another copy of this server requests as the same user, right after the next request here.
+    meanwhile: list[Json] = field(default_factory=list)
 
     def transport(self) -> httpx2.MockTransport:
         def handle(request: httpx2.Request) -> httpx2.Response:
@@ -295,7 +298,8 @@ class FakeSeerr:
             fault = faults.pop(0)
             if isinstance(fault, Exception):
                 raise fault
-            return fault, {"message": "a planned fault"}
+            if fault is not None:
+                return fault, {"message": "a planned fault"}
         if path == "/status":
             return 200, {"version": "3.5.2"}
         user = int(headers.get("x-api-user") or ADMIN)
@@ -425,6 +429,8 @@ class FakeSeerr:
             "requestedBy": {"id": user},
         }
         self.requests.append(row)
+        while self.meanwhile:
+            self._create(user, self.meanwhile.pop(0))
         return 201, row
 
 
