@@ -17,7 +17,7 @@ from .identify import DISCOVER, identify, person_titles
 from .names import by_name, is_called, is_like
 from .ranking import MENTION_BONUS, overlap, typical_votes, weighted_rating, words
 from .seerr import LostError, RefusedError, Seerr, SeerrError
-from .terms import Term, Terms, says_nothing
+from .terms import Filter, Term, Terms, says_nothing
 from .titles import (
     AVAILABLE,
     BLOCKLISTED,
@@ -326,7 +326,9 @@ class Scout:
 
         return sorted(titles, key=lambda title: -score(title))
 
-    async def _discover(self, terms: Sequence[Term], kind: Kind, order: Order) -> list[Title]:
+    async def _discover(
+        self, terms: Sequence[Term], kind: Kind, order: Order, *, any_language: bool = False
+    ) -> list[Title]:
         after, before = (
             ("primaryReleaseDateGte", "primaryReleaseDateLte")
             if kind == "movie"
@@ -335,14 +337,16 @@ class Scout:
                 "firstAirDateLte",
             )
         )
-        # Seerr otherwise keeps to the original language set for the user or the server.
-        common: dict[str, str | int] = {"language": "all"}
+        common: dict[str, str | int] = {}
         for term in terms:
             if term.language:
                 common["language"] = term.language
             if term.years:
                 common |= {after: f"{term.years[0]}-01-01", before: f"{term.years[1]}-12-31"}
         chosen = [term.filters[kind] for term in terms if kind in term.filters]
+        # Without a language Seerr keeps to those chosen in its settings, for the user or else for the server.
+        if "language" not in common and (any_language or await self._leads_elsewhere(chosen, kind)):
+            common["language"] = "all"
         genres = [str(number) for part in chosen if part.field == "genre" for number in part.ids]
         if genres:
             common["genre"] = ",".join(genres)
@@ -372,6 +376,28 @@ class Scout:
         found = [Title.parse(raw, kind) for page in pages for raw in page.get("results") or []]
         return list({title.tmdb_id: title for title in found}.values())
 
+    async def _leads_elsewhere(self, filters: Iterable[Filter], kind: Kind) -> bool:
+        """Whether a theme or studio is best known for titles in other languages than those chosen in Seerr.
+
+        Someone who chose English and asks for anime would otherwise be told that there is none.
+        """
+
+        async def best_known(named: Filter, **language: str) -> set[int]:
+            pages = await asyncio.gather(
+                *(
+                    self._seerr.get(DISCOVER[kind], **query, **language, sortBy="vote_count.desc", page=1)
+                    for query in named.queries
+                )
+            )
+            return {int(raw["id"]) for page in pages for raw in page.get("results") or []}
+
+        for named in filters:
+            if named.field != "genre":
+                every, kept = await asyncio.gather(best_known(named, language="all"), best_known(named))
+                if 2 * len(every & kept) < len(every):
+                    return True
+        return False
+
     async def _from_credits(
         self, people: Sequence[int], terms: Sequence[Term], kind: Kind, order: Order
     ) -> list[Title]:
@@ -389,7 +415,7 @@ class Scout:
             elif chosen and chosen.field == "genre":
                 titles = [title for title in titles if set(chosen.ids) <= title.genres]
             elif chosen:
-                carriers = await self._discover([term], kind, "best")
+                carriers = await self._discover([term], kind, "best", any_language=True)
                 titles = [title for title in titles if title.tmdb_id in {other.tmdb_id for other in carriers}]
         pages = await asyncio.gather(
             *(self._page(kind, title.tmdb_id) for title in _in_order(titles, order)[:CREDITS_READ])

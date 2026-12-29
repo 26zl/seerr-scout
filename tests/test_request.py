@@ -8,7 +8,7 @@ from dataclasses import replace
 
 import httpx2
 import pytest
-from fake_seerr import ADMIN, API_KEY, GUEST, MEMBER, FakeSeerr
+from fake_seerr import ADMIN, API_KEY, GUEST, MEMBER, FakeSeerr, Made
 
 from seerr_scout.config import Config
 from seerr_scout.scout import InputError, Scout
@@ -273,6 +273,15 @@ async def test_a_list_that_is_not_understood_in_full_is_only_shown(
     assert lines[0] == heading
     assert lines[-1].startswith("Nothing has been requested yet. If the person asks for them, call request_titles with")
     assert fake.paths("POST") == []
+
+
+async def test_a_list_requests_nothing_outside_the_languages_chosen_in_seerr(scout: Scout, fake: FakeSeerr) -> None:
+    fake.titles[("movie", 970)] = Made("movie", 970, "Le Sapin", "2022-12-01", 8.5, 6000, (), "fr", keywords=(1,))
+    fake.languages, fake.left[MEMBER] = "en", None
+    assert "Le Sapin" not in await scout.request_top(["christmas"], "movie", "best", 10)
+    assert filed(fake) == [(771, []), (10719, []), (900, [])]
+    # Asked for by name it is another matter.
+    assert await scout.request(["movie:970"]) == "Requested: Le Sapin (2022) (approved)."
 
 
 async def test_a_list_of_series_starts_with_the_first_season(scout: Scout, fake: FakeSeerr) -> None:

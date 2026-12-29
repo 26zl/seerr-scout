@@ -201,6 +201,7 @@ def _both(one: Clue, other: Clue, kind: Kind) -> dict[str, str | int]:
 
 
 async def _discover(seerr: Seerr, kind: Kind, filters: dict[str, str | int], page: int) -> tuple[list[Title], int]:
+    # What someone remembers may be in any language, whatever is chosen in Seerr.
     query: dict[str, str | int] = {"language": "all", "sortBy": "vote_count.desc", "page": page}
     data = await seerr.get(DISCOVER[kind], **(query | filters))
     return [Title.parse(raw, kind) for raw in data.get("results") or []], int(data.get("totalResults") or 0)

@@ -5,17 +5,21 @@ from __future__ import annotations
 import asyncio
 import re
 from dataclasses import replace
-from typing import Any
+from typing import Any, get_args
 
 import httpx2
 import pytest
 from fake_seerr import LION_KING, MULAN, OBSCURE, FakeSeerr, Made
 
 from seerr_scout.config import Config, RequestMode
-from seerr_scout.scout import InputError, Scout
+from seerr_scout.scout import InputError, Order, Scout
 from seerr_scout.seerr import Seerr, SeerrError
 
 pytestmark = pytest.mark.anyio
+
+FRENCH = Made(
+    "movie", 970, "Le Sapin", "2022-12-01", 8.5, 6000, ("comedy",), "fr", keywords=(1, 3), cast=((560, "Marie Dupont"),)
+)
 
 
 def refs(text: str) -> list[str]:
@@ -141,8 +145,56 @@ async def test_an_order_holds_for_a_person(scout: Scout, fake: FakeSeerr) -> Non
     assert refs(await scout.top(["Will Ferrell"], "movie", "popular", 10)) == ["movie:10719", "movie:905", "movie:8587"]
 
 
-async def test_a_language_is_a_filter(scout: Scout) -> None:
+async def test_a_language_is_a_filter(scout: Scout, fake: FakeSeerr) -> None:
     assert refs(await scout.top(["norwegian"], "movie", "best", 10)) == ["movie:46146"]
+    fake.languages = "en"
+    assert refs(await scout.top(["norwegian"], "movie", "best", 10)) == ["movie:46146"]
+
+
+@pytest.mark.parametrize("order", get_args(Order))
+async def test_a_list_keeps_to_the_languages_chosen_in_seerr(scout: Scout, fake: FakeSeerr, order: Order) -> None:
+    fake.titles[("movie", 970)] = FRENCH
+    for about in ([], ["comedy"], ["christmas"]):
+        fake.languages = ""
+        every = refs(await scout.top(about, "movie", order, 20))
+        fake.languages = "en|no"
+        kept = refs(await scout.top(about, "movie", order, 20))
+        assert "movie:970" in every
+        assert kept == [ref for ref in every if ref != "movie:970"]
+
+
+async def test_what_is_known_for_other_languages_is_listed_all_the_same(scout: Scout, fake: FakeSeerr) -> None:
+    fake.languages = "no"
+    christmas = await scout.top(["christmas"], "movie", "best", 10)
+    assert refs(christmas) == ["movie:508965", "movie:771", "movie:10719", "movie:900"]
+    assert refs(await scout.top(["disney"], "movie", "newest", 10)) == ["movie:10674", "movie:8587"]
+    assert refs(await scout.top(["amc"], "tv", "popular", 10)) == ["tv:1402", "tv:1396"]
+    # A genre is not known for a language.
+    with pytest.raises(InputError, match="none found"):
+        await scout.top(["comedy"], "movie", "best", 10)
+    # A language that is named goes before both.
+    fake.titles[("movie", 970)] = FRENCH
+    assert refs(await scout.top(["christmas", "french"], "movie", "best", 10)) == ["movie:970"]
+
+
+async def test_a_theme_is_judged_as_a_whole(scout: Scout, fake: FakeSeerr) -> None:
+    """Half of it in the chosen languages is enough, also when most titles of one year are in others."""
+    made = [("en", "2004-01-01"), ("en", "2022-01-01"), ("fr", "2022-02-01"), ("fr", "2022-03-01")]
+    for number, (language, day) in enumerate(made, 980):
+        fake.titles[("movie", number)] = replace(FRENCH, number=number, language=language, date=day, keywords=(6,))
+    fake.languages = "en"
+    assert refs(await scout.top(["zombie"], "movie", "newest", 10)) == ["movie:981", "movie:980"]
+    assert refs(await scout.top(["zombie", "2022"], "movie", "newest", 10)) == ["movie:981"]
+    fake.titles[("movie", 984)] = replace(FRENCH, number=984, date="2022-04-01", keywords=(6,))
+    assert len(refs(await scout.top(["zombie"], "movie", "newest", 10))) == 5
+
+
+async def test_a_person_or_a_description_is_looked_up_in_every_language(scout: Scout, fake: FakeSeerr) -> None:
+    fake.titles[("movie", 970)] = FRENCH
+    fake.languages = "en"
+    for about in (["Marie Dupont"], ["Marie Dupont", "christmas"]):
+        assert refs(await scout.top(about, "movie", "best", 10)) == ["movie:970"]
+    assert "movie:970" in refs(await scout.identify(["time loop", "small town"]))
 
 
 async def test_the_films_of_a_person(scout: Scout) -> None:

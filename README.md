@@ -154,6 +154,9 @@ Norwegian, Qwen3.5 9B had the right title among its suggestions 38 times. Bigger
 - Codex asks before it requests something, even with `auto`. Start Codex first and then ask: a question on its command
   line can be sent before the server is ready.
 - Everyone who has the token is the same Seerr user.
+- Lists follow that user's *Discover Language* in Seerr, or else the server's. To get another language, ask for it.
+  Titles you name or describe are found in any language. So are themes that mostly belong to other languages, like
+  anime when only English is chosen.
 - The limit per day is counted in Seerr's list of that user's requests, so every copy of the server that runs as the
   same user shares it. Copies that request at the very same moment can each get one title past it; Seerr's own
   quota is the firm limit.

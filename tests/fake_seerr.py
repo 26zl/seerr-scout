@@ -272,6 +272,8 @@ class FakeSeerr:
     left: dict[int, dict[str, int] | None] = field(
         default_factory=lambda: {ADMIN: None, MEMBER: {"movie": 3, "tv": 5}, GUEST: None}
     )
+    # Discover Language in its settings, such as "en|no". Empty keeps every language.
+    languages: str = ""
     requests: list[Json] = field(default_factory=list)
     calls: list[tuple[str, str]] = field(default_factory=list)
     # Answers to give instead of the usual one, by path, or "POST /request": a status, or an exception to raise.
@@ -380,6 +382,7 @@ class FakeSeerr:
             if kind == "movie"
             else ("firstAirDateGte", "firstAirDateLte")
         )
+        languages = query.get("language") or self.languages or "all"
         found = [
             made
             for made in self.titles.values()
@@ -387,7 +390,7 @@ class FakeSeerr:
             and one_of("genre", [GENRES[genre] for genre in made.genres])
             and one_of("keywords", made.keywords)
             and (int(query.get("studio") or query.get("network") or 0) in (0, *made.makers))
-            and query["language"] in ("all", made.language)
+            and (languages == "all" or made.language in languages.split("|"))
             and query.get(first, "") <= made.date <= query.get(last, "9999")
             and made.votes >= int(query.get("voteCountGte", 0))
         ]
